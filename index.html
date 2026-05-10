@@ -1,0 +1,474 @@
+﻿<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CyberShield AI — Threat Intelligence Dashboard</title>
+<meta name="description" content="CyberShield AI real-time cybersecurity threat intelligence dashboard">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--g:#00c864;--r:#ff2244;--o:#ff8800;--b:#00aaff;--y:#ffe200;--bg:#040c12;--br:#0d3d22}
+body{background:#111;display:flex;justify-content:center;align-items:flex-start;min-height:100vh;padding:20px}
+#wrap{width:680px;background:#050d14;overflow:hidden;border:1px solid #0a2a1a;position:relative;font-family:'Share Tech Mono',monospace}
+#scanline{position:absolute;inset:0;z-index:50;pointer-events:none;background:repeating-linear-gradient(0deg,transparent 3px,rgba(0,255,100,0.012) 4px)}
+#vignette{position:absolute;inset:0;z-index:49;pointer-events:none;background:radial-gradient(ellipse at center,transparent 40%,rgba(0,0,0,0.6) 100%)}
+/* ZONE 1 HEADER */
+#hdr{height:44px;background:#040c12;border-bottom:1px solid #0d3d22;display:flex;align-items:center;padding:0 10px;gap:10px;position:relative;z-index:10}
+#logo-box{width:28px;height:28px;background:#0a2a1a;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+#logo-text{font-family:'Orbitron',sans-serif;font-size:12px;letter-spacing:3px;white-space:nowrap}
+#logo-text .cy{color:#00c864}#logo-text .sh{color:#ff2244}#logo-text .ai{color:#aaa}
+#hdr-stats{display:flex;align-items:center;gap:0;flex:1;justify-content:center}
+.hstat{display:flex;align-items:center;gap:5px;padding:0 12px;font-size:9px}
+.hstat-lbl{color:#556}
+.hstat-val{font-family:'Orbitron',sans-serif;font-size:10px;font-weight:700}
+.hdiv{width:1px;height:24px;background:#0d3d22}
+#badge{background:#1a0008;border:1px solid #ff2244;padding:4px 8px;display:flex;align-items:center;gap:5px;animation:blink 1.4s step-end infinite;white-space:nowrap}
+.badge-bars{display:flex;align-items:flex-end;gap:2px;height:13px}
+.badge-bars span{width:3px;background:#ff2244;display:block}
+#badge-txt{font-size:8px;color:#ff2244;font-family:'Orbitron',sans-serif;letter-spacing:1px}
+/* ZONE 2 CONTROL */
+#ctrl{height:32px;background:#030a10;border-bottom:1px solid #0d3d22;display:flex;align-items:center;position:relative;z-index:10}
+.cdiv{width:1px;height:32px;background:#0d3d22;flex-shrink:0}
+.cbtn{background:none;border:none;color:#00c864;font-family:'Share Tech Mono',monospace;font-size:9px;cursor:pointer;padding:0 10px;height:100%;letter-spacing:1px;transition:color 0.2s}
+.cbtn:hover{color:#fff}
+.cbtn.paused{color:#ff8800}
+#spd-wrap{display:flex;align-items:center;gap:5px;padding:0 8px}
+#spd-lbl{font-size:8px;color:#556}
+#spd{width:60px;accent-color:#00c864;cursor:pointer}
+select.csel{background:#030a10;border:none;color:#aaa;font-family:'Share Tech Mono',monospace;font-size:8px;padding:0 6px;height:100%;cursor:pointer;outline:none}
+select.csel:hover{color:#fff}
+#sess-wrap{padding:0 10px;display:flex;align-items:center;gap:5px;margin-left:auto}
+#sess-lbl{font-size:8px;color:#556}
+#sess-val{font-family:'Orbitron',sans-serif;font-size:10px;color:#00c864;font-weight:700}
+/* ZONE 3 MAIN */
+#main{display:flex;position:relative;z-index:10}
+/* LEFT PANEL */
+#lp{width:162px;background:#040c12;border-right:1px solid #0d3d22;flex-shrink:0}
+#lp-hdr{display:flex;align-items:center;gap:6px;padding:6px 8px;border-bottom:1px solid #0d3d22}
+.pulse-dot{width:7px;height:7px;border-radius:50%;background:#ff2244;animation:pulse 1s infinite}
+#lp-title{font-size:8px;color:#aaa;letter-spacing:2px}
+#logs{padding:4px 0;min-height:200px}
+.log-entry{display:flex;flex-direction:column;padding:4px 6px 4px 8px;border-left:2px solid #ff2244;margin:2px 4px;background:rgba(255,34,68,0.04);animation:slideIn 0.2s ease}
+.log-entry .le-time{font-size:7px;color:#1a4a2a}
+.log-entry .le-type{font-size:8px;font-weight:bold}
+.log-entry .le-ip{font-size:7px;color:#556}
+/* CENTER MAP */
+#map-wrap{flex:1;position:relative;overflow:hidden}
+#map-svg{width:100%;height:330px;display:block}
+.corner{position:absolute;width:10px;height:10px;opacity:0.35}
+.corner.tl{top:4px;left:4px;border-top:2px solid #00c864;border-left:2px solid #00c864}
+.corner.tr{top:4px;right:4px;border-top:2px solid #00c864;border-right:2px solid #00c864}
+.corner.bl{bottom:4px;left:4px;border-bottom:2px solid #00c864;border-left:2px solid #00c864}
+.corner.br{bottom:4px;right:4px;border-bottom:2px solid #00c864;border-right:2px solid #00c864}
+#tooltip{position:absolute;background:#050d14;border:1px solid #0d3d22;padding:6px 8px;font-size:8px;color:#aaa;pointer-events:none;display:none;z-index:200;min-width:100px}
+#tooltip .tt-name{font-family:'Orbitron',sans-serif;font-size:9px;color:#fff;margin-bottom:3px}
+#tooltip .tt-country{color:#556;margin-bottom:2px}
+#tooltip .tt-atk{color:#aaa}
+/* RIGHT PANEL */
+#rp{width:144px;background:#040c12;border-left:1px solid #0d3d22;flex-shrink:0;display:flex;flex-direction:column;align-items:center;padding:8px 0}
+.gauge-wrap{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 0}
+.gauge-lbl{font-size:7px;color:#556;letter-spacing:2px}
+.gauge-svg{width:90px;height:90px}
+.gauge-center{font-family:'Orbitron',sans-serif}
+.g-num{font-size:16px;font-weight:700}
+.g-sub{font-size:6px;letter-spacing:1px;fill:#556}
+.g-div{width:80%;height:1px;background:#0d3d22;margin:4px 0}
+/* ZONE 4 STATS */
+#stats{height:80px;background:#040c12;border-top:1px solid #0d3d22;display:flex;position:relative;z-index:10}
+.stat-col{flex:1;display:flex;flex-direction:column;justify-content:center;padding:0 10px;border-right:1px solid #0d3d22}
+.stat-col:last-child{border-right:none}
+.stat-lbl{font-size:7px;color:#556;letter-spacing:1px;margin-bottom:4px}
+.stat-num{font-family:'Orbitron',sans-serif;font-size:17px;color:#fff;font-weight:700;margin-bottom:6px}
+.stat-bar-bg{height:2px;background:#0d2a18;border-radius:1px}
+.stat-bar{height:2px;border-radius:1px;transition:width 0.5s ease}
+/* ZONE 5 HISTORY */
+#hist{background:#030a10;border-top:1px solid #0d3d22;padding:6px 10px;position:relative;z-index:10}
+#hist-hdr{display:flex;align-items:center;gap:6px;margin-bottom:5px}
+.hist-sq{width:8px;height:8px;background:#ff2244}
+#hist-title{font-size:8px;color:#aaa;letter-spacing:2px}
+#hist-tbl{width:100%;border-collapse:collapse;font-size:8px}
+#hist-tbl th{color:#334;font-weight:normal;padding:2px 4px;text-align:left;border-bottom:1px solid #0d3d22;letter-spacing:1px}
+#hist-tbl td{padding:3px 4px;border-bottom:1px solid #071510}
+#hist-tbl tr:hover td{background:#071f10}
+/* ZONE 6 POPUP */
+#popup{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%) scale(1);z-index:100;display:none;background:#1a0008;border:1px solid #ff2244;padding:14px 24px;text-align:center;animation:popIn 0.3s ease}
+#popup-title{font-family:'Orbitron',sans-serif;color:#ff2244;font-size:13px;margin-bottom:8px;letter-spacing:2px}
+#popup-body{color:#aaa;font-size:9px;margin-bottom:10px;line-height:1.6}
+#popup-close{background:#ff2244;border:none;color:#fff;font-family:'Share Tech Mono',monospace;font-size:9px;padding:5px 14px;cursor:pointer;letter-spacing:1px}
+#popup-close:hover{background:#ff4466}
+/* ANIMATIONS */
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.4;transform:scale(0.8)}}
+@keyframes slideIn{from{transform:translateX(-10px);opacity:0}to{transform:translateX(0);opacity:1}}
+@keyframes popIn{from{transform:translate(-50%,-50%) scale(0.85);opacity:0}to{transform:translate(-50%,-50%) scale(1);opacity:1}}
+</style></head><body>
+<div id="wrap">
+<div id="scanline"></div><div id="vignette"></div>
+<!-- ZONE 1 HEADER -->
+<div id="hdr">
+  <div id="logo-box"><svg width="16" height="16" viewBox="0 0 16 16"><path d="M8 1L2 4v4c0 4 3 6.5 6 7.5C11 14.5 14 12 14 8V4z" fill="none" stroke="#00c864" stroke-width="1.2"/><path d="M6 8l1.5 1.5L10 6" stroke="#00c864" stroke-width="1" fill="none"/></svg></div>
+  <div id="logo-text"><span class="cy">CYBER</span><span class="sh">SHIELD</span><span class="ai"> AI</span></div>
+  <div id="hdr-stats">
+    <div class="hstat"><span class="hstat-lbl">THREATS:</span><span class="hstat-val" id="hdr-threats" style="color:#fff">0</span></div>
+    <div class="hdiv"></div>
+    <div class="hstat"><span class="hstat-lbl">ORIGIN:</span><span class="hstat-val" id="hdr-origin" style="color:#ff8800">—</span></div>
+    <div class="hdiv"></div>
+    <div class="hstat"><span class="hstat-lbl">TARGET:</span><span class="hstat-val" id="hdr-target" style="color:#00aaff">—</span></div>
+  </div>
+  <div id="badge">
+    <div class="badge-bars"><span style="height:6px"></span><span style="height:11px"></span><span style="height:5px"></span></div>
+    <span id="badge-txt">THREAT DETECTED</span>
+  </div>
+</div>
+<!-- ZONE 2 CONTROLS -->
+<div id="ctrl">
+  <button class="cbtn" id="pause-btn" onclick="togglePause()">⏸ PAUSE</button>
+  <div class="cdiv"></div>
+  <div id="spd-wrap"><span id="spd-lbl">SPD</span><input type="range" id="spd" min="1" max="5" step="1" value="3" oninput="updateSpeed(+this.value)"></div>
+  <div class="cdiv"></div>
+  <select class="csel" id="type-filter" onchange="typeFilter=this.value"><option value="ALL">ALL TYPES</option><option value="MALWARE">MALWARE</option><option value="DDoS">DDoS</option><option value="PHISHING">PHISHING</option><option value="PORT SCAN">PORT SCAN</option></select>
+  <div class="cdiv"></div>
+  <select class="csel" id="ctry-filter" onchange="ctryFilter=this.value"><option value="ALL">ALL ORIGINS</option><option value="Moscow">RUSSIA (Moscow)</option><option value="Beijing">CHINA-BJ (Beijing)</option><option value="Shanghai">CHINA-SH (Shanghai)</option><option value="Tokyo">JAPAN (Tokyo)</option></select>
+  <div class="cdiv"></div>
+  <button class="cbtn" id="snd-btn" onclick="toggleSound()">🔇 SOUND</button>
+  <div class="cdiv"></div>
+  <div id="sess-wrap"><span id="sess-lbl">SESSION ATTACKS:</span><span id="sess-val">0</span></div>
+</div>
+<!-- ZONE 3 MAIN -->
+<div id="main">
+  <div id="lp">
+    <div id="lp-hdr"><div class="pulse-dot"></div><span id="lp-title">REAL-TIME LOGS</span></div>
+    <div id="logs"></div>
+  </div>
+  <div id="map-wrap">
+    <svg id="map-svg" viewBox="0 0 356 310" preserveAspectRatio="xMidYMid meet"></svg>
+    <div class="corner tl"></div><div class="corner tr"></div><div class="corner bl"></div><div class="corner br"></div>
+    <div id="tooltip"><div class="tt-name" id="tt-name"></div><div class="tt-country" id="tt-country"></div><div id="tt-role"></div><div class="tt-atk" id="tt-atk"></div></div>
+  </div>
+  <div id="rp">
+    <div class="gauge-lbl">STABILITY</div>
+    <div class="gauge-wrap">
+      <svg class="gauge-svg" viewBox="0 0 90 90">
+        <circle cx="45" cy="45" r="40" fill="none" stroke="#0a2a1a" stroke-width="7"/>
+        <circle id="g1-arc" cx="45" cy="45" r="40" fill="none" stroke="#00c864" stroke-width="7" stroke-dasharray="251" stroke-dashoffset="50" stroke-linecap="round" transform="rotate(-90 45 45)" style="transition:stroke-dashoffset 1s ease"/>
+        <text x="45" y="42" text-anchor="middle" class="gauge-center g-num" fill="#00c864" id="g1-num">82</text>
+        <text x="45" y="52" text-anchor="middle" fill="#00c864" style="font-family:'Orbitron',sans-serif;font-size:7px">%</text>
+        <text x="45" y="62" text-anchor="middle" class="g-sub">STABLE</text>
+      </svg>
+    </div>
+    <div class="g-div"></div>
+    <div class="gauge-lbl" style="margin-top:4px">RISK LEVEL</div>
+    <div class="gauge-wrap">
+      <svg class="gauge-svg" viewBox="0 0 90 90">
+        <circle cx="45" cy="45" r="40" fill="none" stroke="#2a0a10" stroke-width="7"/>
+        <circle id="g2-arc" cx="45" cy="45" r="40" fill="none" stroke="#ff2244" stroke-width="7" stroke-dasharray="251" stroke-dashoffset="75" stroke-linecap="round" transform="rotate(-90 45 45)" style="transition:stroke-dashoffset 1s ease"/>
+        <text x="45" y="42" text-anchor="middle" class="gauge-center g-num" fill="#ff2244" id="g2-num">70</text>
+        <text x="45" y="52" text-anchor="middle" fill="#ff2244" style="font-family:'Orbitron',sans-serif;font-size:7px">%</text>
+        <text x="45" y="62" text-anchor="middle" class="g-sub">HIGH RISK</text>
+      </svg>
+    </div>
+  </div>
+</div>
+<!-- ZONE 4 STATS -->
+<div id="stats">
+  <div class="stat-col"><div class="stat-lbl">INTRUSIONS BLOCKED</div><div class="stat-num" id="s1">5,732</div><div class="stat-bar-bg"><div class="stat-bar" id="b1" style="width:78%;background:#00c864"></div></div></div>
+  <div class="stat-col"><div class="stat-lbl">MALWARE ALERTS</div><div class="stat-num" id="s2">1,289</div><div class="stat-bar-bg"><div class="stat-bar" id="b2" style="width:45%;background:#ff8800"></div></div></div>
+  <div class="stat-col"><div class="stat-lbl">DDoS ATTACKS</div><div class="stat-num" id="s3">842</div><div class="stat-bar-bg"><div class="stat-bar" id="b3" style="width:33%;background:#ff2244"></div></div></div>
+  <div class="stat-col"><div class="stat-lbl">PHISHING CAUGHT</div><div class="stat-num" id="s4">3,041</div><div class="stat-bar-bg"><div class="stat-bar" id="b4" style="width:60%;background:#ffe200"></div></div></div>
+</div>
+<!-- ZONE 5 HISTORY -->
+<div id="hist">
+  <div id="hist-hdr"><div class="hist-sq"></div><span id="hist-title">ATTACK HISTORY LOG</span></div>
+  <table id="hist-tbl"><thead><tr><th>TIME</th><th>TYPE</th><th>ORIGIN</th><th>TARGET</th><th>IP ADDRESS</th><th>STATUS</th></tr></thead><tbody id="hist-body"></tbody></table>
+</div>
+<!-- ZONE 6 POPUP -->
+<div id="popup">
+  <div id="popup-title">⚠ CRITICAL ALERT</div>
+  <div id="popup-body"></div>
+  <button id="popup-close" onclick="closeAlert()">DISMISS</button>
+</div>
+</div>
+<script>
+// DATA
+const ATTACKERS=[
+  {x:254,y:64,name:'Moscow',country:'Russia',role:'ATTACKER',attacks:0},
+  {x:286,y:118,name:'Beijing',country:'China',role:'ATTACKER',attacks:0},
+  {x:305,y:130,name:'Tokyo',country:'Japan',role:'ATTACKER',attacks:0},
+  {x:283,y:140,name:'Shanghai',country:'China',role:'ATTACKER',attacks:0}
+];
+const TARGETS=[
+  {x:72,y:88,name:'New York',country:'USA',role:'TARGET',attacks:0},
+  {x:48,y:110,name:'Los Angeles',country:'USA',role:'TARGET',attacks:0},
+  {x:188,y:68,name:'London',country:'UK',role:'TARGET',attacks:0}
+];
+const NEUTRALS=[
+  {x:196,y:72,name:'Paris',country:'France',role:'NEUTRAL',attacks:0},
+  {x:170,y:150,name:'Cairo',country:'Egypt',role:'NEUTRAL',attacks:0},
+  {x:110,y:185,name:'São Paulo',country:'Brazil',role:'NEUTRAL',attacks:0},
+  {x:240,y:158,name:'Mumbai',country:'India',role:'NEUTRAL',attacks:0},
+  {x:310,y:235,name:'Sydney',country:'Australia',role:'NEUTRAL',attacks:0}
+];
+const ALL_CITIES=[...ATTACKERS,...TARGETS,...NEUTRALS];
+const ATTACK_TYPES=[
+  {label:'MALWARE DETECTED',color:'#ff2244',tc:'#ff5566'},
+  {label:'BRUTE FORCE',color:'#ff2244',tc:'#ff5566'},
+  {label:'DDoS ATTEMPT',color:'#ff8800',tc:'#ffaa44'},
+  {label:'PHISHING ALERT',color:'#ffe200',tc:'#ffee44'},
+  {label:'PORT SCAN',color:'#00aaff',tc:'#44bbff'},
+  {label:'UNAUTHORIZED ACCESS',color:'#00aaff',tc:'#44bbff'}
+];
+const TYPE_MAP={
+  'ALL':null,
+  'MALWARE':['MALWARE DETECTED','BRUTE FORCE'],
+  'DDoS':['DDoS ATTEMPT'],
+  'PHISHING':['PHISHING ALERT'],
+  'PORT SCAN':['PORT SCAN','UNAUTHORIZED ACCESS']
+};
+const SPEED_MAP={1:1800,2:1200,3:950,4:550,5:300};
+const ANIM_MAP={1:2200,2:1600,3:1200,4:800,5:500};
+const CONTINENTS=[
+  {cx:80,cy:100,rx:68,ry:50},{cx:100,cy:200,rx:44,ry:38},
+  {cx:200,cy:88,rx:58,ry:42},{cx:188,cy:175,rx:28,ry:36},
+  {cx:275,cy:105,rx:52,ry:46},{cx:288,cy:220,rx:32,ry:26},
+  {cx:152,cy:240,rx:22,ry:18}
+];
+// STATE
+let paused=false,soundOn=false,typeFilter='ALL',ctryFilter='ALL';
+let speedMs=950,animDur=1200,threatCount=0,sessionCount=0;
+let alertCooldown=false,arcTimer=null;
+let audioCtx=null;
+let stats=[5732,1289,842,3041];
+const svg=document.getElementById('map-svg');
+const tooltip=document.getElementById('tooltip');
+const mapWrap=document.getElementById('map-wrap');
+
+function rnd(a,b){return Math.random()*(b-a)+a}
+function rndInt(a,b){return Math.floor(rnd(a,b+1))}
+function rndPick(arr){return arr[Math.floor(Math.random()*arr.length)]}
+function fmt(n){return n.toLocaleString()}
+function randIP(){return `${rndInt(10,220)}.${rndInt(0,255)}.${rndInt(0,255)}.${rndInt(1,254)}`}
+function tsNow(){const d=new Date();return`${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}:${String(d.getSeconds()).padStart(2,'0')}`}
+
+// RENDER MAP
+function renderCities(){
+  // Crosshairs
+  const h=document.createElementNS('http://www.w3.org/2000/svg','line');
+  h.setAttribute('x1','0');h.setAttribute('y1','155');h.setAttribute('x2','356');h.setAttribute('y2','155');
+  h.setAttribute('stroke','#0d2a18');h.setAttribute('stroke-width','0.4');svg.appendChild(h);
+  const v=document.createElementNS('http://www.w3.org/2000/svg','line');
+  v.setAttribute('x1','178');v.setAttribute('y1','0');v.setAttribute('x2','178');v.setAttribute('y2','310');
+  v.setAttribute('stroke','#0d2a18');v.setAttribute('stroke-width','0.4');svg.appendChild(v);
+  // Continents
+  CONTINENTS.forEach(c=>{
+    const el=document.createElementNS('http://www.w3.org/2000/svg','ellipse');
+    el.setAttribute('cx',c.cx);el.setAttribute('cy',c.cy);
+    el.setAttribute('rx',c.rx);el.setAttribute('ry',c.ry);
+    el.setAttribute('fill','#071510');el.setAttribute('stroke','#0d3d22');el.setAttribute('stroke-width','0.5');
+    svg.appendChild(el);
+  });
+  // Cities
+  ALL_CITIES.forEach(city=>{
+    const clr=city.role==='ATTACKER'?'#ff2244':city.role==='TARGET'?'#00aaff':'#00c864';
+    const dotR=city.role==='NEUTRAL'?2.5:4;
+    // Ring
+    const ring=document.createElementNS('http://www.w3.org/2000/svg','circle');
+    ring.setAttribute('cx',city.x);ring.setAttribute('cy',city.y);
+    ring.setAttribute('r',dotR+5);ring.setAttribute('fill','none');
+    ring.setAttribute('stroke',clr);ring.setAttribute('stroke-width','0.8');
+    ring.setAttribute('opacity','0.25');svg.appendChild(ring);
+    // Dot
+    const dot=document.createElementNS('http://www.w3.org/2000/svg','circle');
+    dot.setAttribute('cx',city.x);dot.setAttribute('cy',city.y);
+    dot.setAttribute('r',dotR);dot.setAttribute('fill',clr);
+    dot.style.cursor='pointer';
+    dot.addEventListener('mouseenter',e=>showTooltip(e,city,clr));
+    dot.addEventListener('mousemove',e=>moveTooltip(e));
+    dot.addEventListener('mouseleave',()=>{tooltip.style.display='none'});
+    svg.appendChild(dot);
+    // Label
+    const lbl=document.createElementNS('http://www.w3.org/2000/svg','text');
+    lbl.setAttribute('x',city.x+dotR+5);lbl.setAttribute('y',city.y+3);
+    lbl.setAttribute('fill',clr);lbl.setAttribute('font-size','7');
+    lbl.setAttribute('font-family',"'Share Tech Mono',monospace");
+    lbl.setAttribute('opacity','0.8');lbl.textContent=city.name;
+    svg.appendChild(lbl);
+  });
+}
+
+function showTooltip(e,city,clr){
+  document.getElementById('tt-name').textContent=city.name;
+  document.getElementById('tt-country').textContent=city.country;
+  const roleEl=document.getElementById('tt-role');
+  roleEl.textContent=city.role;roleEl.style.color=clr;roleEl.style.fontSize='8px';
+  document.getElementById('tt-atk').textContent=`Attacks: ${city.attacks}`;
+  tooltip.style.display='block';
+  moveTooltip(e);
+}
+function moveTooltip(e){
+  const r=mapWrap.getBoundingClientRect();
+  let lx=e.clientX-r.left+10,ly=e.clientY-r.top+10;
+  if(lx+120>r.width)lx-=130;
+  tooltip.style.left=lx+'px';tooltip.style.top=ly+'px';
+}
+
+// ARC LAUNCH
+function launchArc(){
+  // Filter attackers
+  let pool=ATTACKERS;
+  if(ctryFilter!=='ALL')pool=ATTACKERS.filter(a=>a.name===ctryFilter);
+  if(!pool.length)pool=ATTACKERS;
+  const src=rndPick(pool);
+  const tgt=rndPick(TARGETS);
+  // Attack type
+  let typePool=ATTACK_TYPES;
+  if(TYPE_MAP[typeFilter])typePool=ATTACK_TYPES.filter(t=>TYPE_MAP[typeFilter].includes(t.label));
+  if(!typePool.length)typePool=ATTACK_TYPES;
+  const atk=rndPick(typePool);
+  // Arc path
+  const mx=(src.x+tgt.x)/2,my=(src.y+tgt.y)/2-rnd(46,72);
+  const path=document.createElementNS('http://www.w3.org/2000/svg','path');
+  const d=`M${src.x},${src.y} Q${mx},${my} ${tgt.x},${tgt.y}`;
+  path.setAttribute('d',d);path.setAttribute('fill','none');
+  path.setAttribute('stroke',atk.color);path.setAttribute('stroke-width','1.2');
+  path.setAttribute('opacity','0.7');svg.appendChild(path);
+  const total=path.getTotalLength();
+  path.setAttribute('stroke-dasharray',total);
+  path.setAttribute('stroke-dashoffset',total);
+  // Dot
+  const dot=document.createElementNS('http://www.w3.org/2000/svg','circle');
+  dot.setAttribute('r','2.5');dot.setAttribute('fill','#ff6688');svg.appendChild(dot);
+  // Animate
+  const start=performance.now();
+  function animArc(now){
+    const prog=Math.min((now-start)/animDur,1);
+    path.setAttribute('stroke-dashoffset',total*(1-prog));
+    const pt=path.getPointAtLength(prog*total);
+    dot.setAttribute('cx',pt.x);dot.setAttribute('cy',pt.y);
+    if(prog<1){requestAnimationFrame(animArc);}
+    else{
+      // Impact
+      impact(tgt.x,tgt.y,atk.color);
+      svg.removeChild(path);svg.removeChild(dot);
+      // Update
+      src.attacks++;tgt.attacks++;
+      document.getElementById('hdr-origin').textContent=src.name;
+      document.getElementById('hdr-target').textContent=tgt.name;
+      threatCount++;sessionCount++;
+      document.getElementById('hdr-threats').textContent=threatCount;
+      document.getElementById('sess-val').textContent=sessionCount;
+      addLog(src,tgt,atk);
+      if(soundOn)playBeep();
+      if(sessionCount%15===0&&!alertCooldown)showAlert(`${sessionCount} attacks detected! Origin: ${src.country}`);
+    }
+  }
+  requestAnimationFrame(animArc);
+}
+
+function impact(x,y,clr){
+  [[3,16,500],[5,22,500]].forEach(([sr,er,dur])=>{
+    const c=document.createElementNS('http://www.w3.org/2000/svg','circle');
+    c.setAttribute('cx',x);c.setAttribute('cy',y);c.setAttribute('r',sr);
+    c.setAttribute('fill','none');c.setAttribute('stroke',clr);c.setAttribute('stroke-width','1');
+    svg.appendChild(c);
+    const s2=performance.now();
+    function animBurst(now){
+      const p=Math.min((now-s2)/dur,1);
+      c.setAttribute('r',sr+(er-sr)*p);
+      c.setAttribute('opacity',1-p);
+      if(p<1)requestAnimationFrame(animBurst);
+      else svg.removeChild(c);
+    }
+    requestAnimationFrame(animBurst);
+  });
+}
+
+// LOG
+function addLog(src,tgt,atk){
+  const logs=document.getElementById('logs');
+  const ip=randIP();
+  const entry=document.createElement('div');
+  entry.className='log-entry';
+  entry.style.borderColor=atk.color;
+  entry.style.background=`${atk.color}08`;
+  entry.innerHTML=`<span class="le-time">${tsNow()}</span><span class="le-type" style="color:${atk.tc}">${atk.label}</span><span class="le-ip">${src.name} → ${tgt.name} | ${ip}</span>`;
+  logs.insertBefore(entry,logs.firstChild);
+  while(logs.children.length>8)logs.removeChild(logs.lastChild);
+  // History
+  const tbody=document.getElementById('hist-body');
+  const status=Math.random()<0.75;
+  const tr=document.createElement('tr');
+  tr.innerHTML=`<td style="color:#334">${tsNow()}</td><td style="color:${atk.tc}">${atk.label}</td><td style="color:#ff8888">${src.name}</td><td style="color:#88aaff">${tgt.name}</td><td style="color:#3a7a55">${ip}</td><td style="color:${status?'#00c864':'#ff2244'}">${status?'BLOCKED':'PASSED'}</td>`;
+  tbody.insertBefore(tr,tbody.firstRow);
+  while(tbody.rows.length>6)tbody.deleteRow(tbody.rows.length-1);
+}
+
+// SCHEDULE
+function scheduleArc(){
+  if(paused)return;
+  arcTimer=setTimeout(()=>{launchArc();scheduleArc();},speedMs);
+}
+function togglePause(){
+  paused=!paused;
+  const btn=document.getElementById('pause-btn');
+  if(paused){clearTimeout(arcTimer);btn.textContent='▶ RESUME';btn.classList.add('paused');}
+  else{btn.textContent='⏸ PAUSE';btn.classList.remove('paused');scheduleArc();}
+}
+function updateSpeed(v){
+  speedMs=SPEED_MAP[v];animDur=ANIM_MAP[v];
+  if(!paused){clearTimeout(arcTimer);scheduleArc();}
+}
+
+// GAUGES
+function updateGauges(){
+  const g1=rndInt(78,86),g2=rndInt(68,82);
+  document.getElementById('g1-arc').setAttribute('stroke-dashoffset',251*(1-g1/100));
+  document.getElementById('g1-num').textContent=g1;
+  document.getElementById('g2-arc').setAttribute('stroke-dashoffset',251*(1-g2/100));
+  document.getElementById('g2-num').textContent=g2;
+}
+
+// TICK
+function tick(){
+  stats[0]+=rndInt(1,4);stats[1]+=rndInt(0,2);stats[2]+=rndInt(0,1);stats[3]+=rndInt(1,3);
+  threatCount+=rndInt(0,2);
+  document.getElementById('s1').textContent=fmt(stats[0]);
+  document.getElementById('s2').textContent=fmt(stats[1]);
+  document.getElementById('s3').textContent=fmt(stats[2]);
+  document.getElementById('s4').textContent=fmt(stats[3]);
+  document.getElementById('hdr-threats').textContent=threatCount;
+}
+
+// SOUND
+function toggleSound(){
+  soundOn=!soundOn;
+  const btn=document.getElementById('snd-btn');
+  btn.textContent=soundOn?'🔊 SOUND':'🔇 SOUND';
+  if(soundOn&&!audioCtx)audioCtx=new(window.AudioContext||window.webkitAudioContext)();
+}
+function playBeep(){
+  if(!audioCtx)return;
+  const osc=audioCtx.createOscillator();
+  const gain=audioCtx.createGain();
+  osc.connect(gain);gain.connect(audioCtx.destination);
+  osc.frequency.value=880;osc.type='sine';
+  gain.gain.value=0.07;
+  osc.start();osc.stop(audioCtx.currentTime+0.12);
+}
+
+// ALERT
+function showAlert(msg){
+  document.getElementById('popup-body').innerHTML=msg;
+  const p=document.getElementById('popup');
+  p.style.display='block';
+  alertCooldown=true;
+}
+function closeAlert(){
+  document.getElementById('popup').style.display='none';
+  setTimeout(()=>{alertCooldown=false;},8000);
+}
+
+// INIT
+renderCities();
+[0,220,440,660].forEach(d=>setTimeout(launchArc,d));
+setTimeout(scheduleArc,1000);
+updateGauges();
+setInterval(tick,1600);
+setInterval(updateGauges,3200);
+</script></body></html>
